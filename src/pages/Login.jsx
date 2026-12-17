@@ -14,14 +14,36 @@ export const Login = () => {
     const [email,setEmail] = useState("");
     const [pass,setPass] = useState("")
     const [error,setError] = useState("")
+    const [resetMessage,setResetMessage] = useState("")
+    const [isResetting,setIsResetting] = useState(false)
     const {login,googleSignin} = useUserAuth()
     const navigate = useNavigate()
     const location = useLocation()
     const adminEmail = authUtils.getConfiguredAdminEmail();
 
+    const handlePasswordReset = async() => {
+      setError("")
+      setResetMessage("")
+      if (!adminEmail) {
+        setError("Admin email is not configured. Set REACT_APP_ADMIN_EMAIL and try again.")
+        return
+      }
+
+      setIsResetting(true)
+      try {
+        await sendPasswordResetEmail(auth, adminEmail)
+        setResetMessage(`Password reset link sent to ${adminEmail}. Check your inbox and spam folder.`)
+      } catch (err) {
+        setError(`Could not send password reset email: ${err.message}`)
+      } finally {
+        setIsResetting(false)
+      }
+    }
+
     // handle sign in 
     const handlesignin = async() => {
       setError("")
+      setResetMessage("")
       try{
         await login(email,pass)
         alert("Login Successfully")
@@ -40,12 +62,7 @@ export const Login = () => {
         }
 
         if ((err.code === "auth/wrong-password" || err.code === "auth/invalid-login-credentials") && authUtils.isMatchingAdminEmail(email, adminEmail)) {
-          try {
-            await sendPasswordResetEmail(auth, adminEmail);
-            setError(`Admin password mismatch. Reset link sent to ${adminEmail}.`);
-          } catch (resetErr) {
-            setError(`Admin password mismatch. Could not send reset email: ${resetErr.message}`);
-          }
+          setError("Admin login failed. Use 'Forgot admin password?' to request a reset link.");
           return;
         }
 
@@ -63,7 +80,7 @@ export const Login = () => {
       }
     }
   return (
-    <div id='loginContainer'>
+    <div id='loginContainer' className='login-page'>
         <div id='loginBg'>
             <img src={loginBg} alt="" />
         </div>
@@ -72,6 +89,9 @@ export const Login = () => {
             {
             error && <Alert variant={"subtle"} status='error'>{error}</Alert>
            }
+            {
+            resetMessage && <Alert variant={"subtle"} status='success'>{resetMessage}</Alert>
+           }
             <div>
               <p id='username'>EMAIL</p>
               <Input type="text" placeholder='EMAIL' onChange={(e)=>setEmail(e.target.value)} border="2px solid black"/>
@@ -79,6 +99,9 @@ export const Login = () => {
             <div>
                <p id='password'>PASSWORD</p>
                <Input type="password" placeholder='PASSWORD' onChange={(e)=>setPass(e.target.value)} border="2px solid black"/>
+               <Button id='forgotPasswordBtn' variant='link' colorScheme='red' onClick={handlePasswordReset} isDisabled={isResetting}>
+                 {isResetting ? "Sending reset link..." : "Forgot admin password?"}
+               </Button>
             </div>
             <Button id='loginFormBtn' onClick={handlesignin}>Login</Button>
             <Button id='loginwithBtn' onClick={signinWithgoogle}>
